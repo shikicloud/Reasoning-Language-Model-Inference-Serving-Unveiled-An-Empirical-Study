@@ -13,7 +13,8 @@ async def vllm_inference_call_server(prompt, in_num, out_num, sampled_in_num, sa
     print(f"[INFO] Start {event_id}, after sleep: {sleep_time}")
     async with aiohttp.ClientSession(timeout=timeout) as session:
         generation_input = {
-            "prompt": prompt,
+            "messages": [{"role": "user", "content": prompt}],
+            "model": "Qwen/Qwen2.5-Math-7B",
             "stream": config.server_config['stream'],
             "ignore_eos": False,
             "max_tokens": int(out_num),
@@ -22,7 +23,7 @@ async def vllm_inference_call_server(prompt, in_num, out_num, sampled_in_num, sa
         first_chunk_time = 0
         start_time = time.perf_counter()
         async with session.post(
-            f"http://{config.server_config['host']}:{config.server_config['port']}/generate", json=generation_input
+            f"http://{config.server_config['host']}:{config.server_config['port']}/v1/chat/completions", json=generation_input
         ) as resp:
             if resp.status != 200:
                 print(f"Error: {resp.status} {resp.reason}")
@@ -32,6 +33,7 @@ async def vllm_inference_call_server(prompt, in_num, out_num, sampled_in_num, sa
             if config.server_config['stream']:
                 buffer = b""
                 first_chunk_received = False
+                last_json_str = None
                 async for chunk in resp.content.iter_any():
                     buffer += chunk
 
@@ -42,7 +44,21 @@ async def vllm_inference_call_server(prompt, in_num, out_num, sampled_in_num, sa
 
                     while b"\0" in buffer:  # Split by null character
                         json_str, buffer = buffer.split(b"\0", 1)
-                output = json.loads(json_str.decode("utf-8"))  # Decode JSON
+                        last_json_str = json_str
+                
+                # Handle any remaining data in buffer or use the last complete JSON
+                if last_json_str is not None:
+                    output = json.loads(last_json_str.decode("utf-8"))
+                elif buffer:
+                    # If there's remaining data without null terminator, try to parse it
+                    try:
+                        output = json.loads(buffer.decode("utf-8"))
+                    except json.JSONDecodeError:
+                        print("Error: Unable to parse streaming response")
+                        return None, None, None
+                else:
+                    print("Error: No valid JSON data received in stream")
+                    return None, None, None
 
             else:
                 output = await resp.json()
@@ -53,7 +69,7 @@ async def vllm_inference_call_server(prompt, in_num, out_num, sampled_in_num, sa
             # should counter the output token length after gather all the outputs
     logger.tick_end(event_id, time.perf_counter())
 
-    save_query_json = {"event_id":event_id, "out_len":len(output["text"][0]), "out_len_expected": int(out_num), "in_len":int(in_num),"sampled_in_num": int(sampled_in_num), "sampled_out_len":int(sampled_out_num), "first_chunk_time":first_chunk_time, "total_chunk_time":total_chunk_time, "record_time":time.perf_counter()}
+    save_query_json = {"event_id":event_id, "out_len":len(output["choices"][0]["message"]["content"]), "out_len_expected": int(out_num), "in_len":int(in_num),"sampled_in_num": int(sampled_in_num), "sampled_out_len":int(sampled_out_num), "first_chunk_time":first_chunk_time, "total_chunk_time":total_chunk_time, "record_time":time.perf_counter()}
 
     with open(logger.log_path, "a") as f:
         f.write("\n")

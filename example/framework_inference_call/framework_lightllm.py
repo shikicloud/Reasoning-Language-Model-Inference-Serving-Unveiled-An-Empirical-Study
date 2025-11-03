@@ -16,18 +16,21 @@ async def lightllm_inference_call_server(prompt, sleep_time, config, logger, eve
     timeout = aiohttp.ClientTimeout(total=4 * 60 * 60)  # 4 hours
     async with aiohttp.ClientSession(timeout=timeout) as session:
         generation_input = {
+            "model": "Qwen/Qwen2.5-Math-7B",
             "inputs": prompt,
             "parameters": {
             "do_sample": config.server_config['do_sample'],
             "ignore_eos": config.server_config['ignore_eos'],
             "max_new_tokens": config.server_config['max_tokens'],
-            "temperature": config.server_config['temperature'],
+            "temperature": 0.6,
+            "top_p": 0.95,
+            "top_k": 20
             }
         }
         first_chunk_time = 0
         start_time = time.perf_counter()
         async with session.post(
-            f"http://localhost:{config.server_config['port']}/generate", json=generation_input
+            f"http://localhost:{config.server_config['port']}/v1/chat/completions", json=generation_input
         ) as resp:
             if resp.status != 200:
                 print(f"Error: {resp.status} {resp.reason}")

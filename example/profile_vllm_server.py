@@ -17,7 +17,7 @@ def add_parser_arg(parser):
                         help='The detail log path')
     parser.add_argument('--max_num_seqs', type=int, 
                         help='The maximum seqs batched',
-                        default=256)
+                        default=1024)
     parser.add_argument('--max_num_batched_tokens', type=int, 
                         help='The maximum tokens batched',
                         default=4096)
@@ -33,11 +33,11 @@ def add_parser_arg(parser):
                         the parameter of Possion distribution to generate the query.")
     parser.add_argument("--host", type=str, default='localhost',
                         help="The server host")
-    parser.add_argument("--port", type=int, default=17717,
+    parser.add_argument("--port", type=int, default=8002,
                         help="The server port")
 
     #https://platform.openai.com/docs/api-reference/completions/create
-    parser.add_argument("--temperature", type=int, default=0,
+    parser.add_argument("--temperature", type=float, default=0.6,
                         help="Ref to Openai api temperature")
 
     parser.add_argument('--seed', type=int, default=0,
@@ -53,8 +53,8 @@ def add_parser_arg(parser):
                         help="BurstGPT trace path",
                         default="../data/BurstGPT_1.csv")
     
-    parser.add_argument("--prompt_num", type=int,  default=500,
-                        help="Prompt number, 500 by default")
+    parser.add_argument("--prompt_num", type=int,  default=2000,
+                        help="Prompt number, 2000 by default")
     
     parser.add_argument("--conv_or_api", type=str,  default='conv',
                         help="Using BurstGPT Conv or API trace, use conv by default")
